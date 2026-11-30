@@ -1,0 +1,19 @@
+name: zentry_mobile
+description: Android client for Zentry development vaults.
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_svg: 2.0.10+1
+  cryptography: ^2.7.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/imgIcon.svg
+    - assets/imgZeroKnowledgeShieldVector.svg
