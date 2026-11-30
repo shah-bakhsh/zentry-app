@@ -39,9 +39,17 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Release Gradle and unused NDK space before starting the emulator
+        run: |
+          rm -rf ~/.gradle/caches "$ANDROID_HOME/ndk"
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           disk-size: 2048M
           api-level: 35
           arch: x86_64
           script: bash tool/android_smoke.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zentry-Android-screenshots
+          path: screenshots/*.png
+          if-no-files-found: error

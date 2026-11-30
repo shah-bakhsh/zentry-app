@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cryptography/cryptography.dart';
 import 'dart:async';
 import 'api.dart';
+import 'account_settings.dart';
 import 'design.dart';
 import 'tools.dart';
 import 'vault.dart';
@@ -47,12 +48,32 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   SecretKey? key;
   List<Json> items = [];
   int generation = 0, section = 0;
+  bool emailAccounts = false;
+  Future<void> checkEmailMode() async {
+    try {
+      final config = await api.call('/v1/auth/capabilities');
+      if (mounted) setState(()=>emailAccounts = config['email_accounts'] == true);
+    } catch (_) {
+      // A capability lookup can be retried independently of account sign-in.
+    }
+  }
+  Future<void> emailLink(String purpose, int epoch) async {
+    if(!email.text.trim().contains('@')) throw const FormatException('Enter your email address first.');
+    await api.call('/v1/auth/email/request',method:'POST',body:{'email':email.text.trim(),'purpose':purpose});
+    if(mounted && epoch==generation) setState(()=>message='If eligible, you will receive an email. Open the link, then return here to sign in.');
+  }
+  Future<void> changePassword() async {
+    final changed=await open<bool>(AccountPassword(api:api));
+    if(mounted && changed==true) reset();
+  }
+
   Timer? idle;
 
   @override
   void initState() {
     super.initState();
     register = widget.startWithRegistration;
+    checkEmailMode();
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -156,6 +177,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
 
   Future<void> submit(int epoch) async {
+    if(screen==Screen.account && register && emailAccounts) {
+      await emailLink('signup',epoch); return;
+    }
     final input = secret.text;
     if (screen == Screen.account && (!email.text.trim().contains('@') || input.isEmpty || (register && input.length < 12))) {
       throw const FormatException('Enter your email and an account password. New passwords need at least 12 characters.');
@@ -300,7 +324,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                                     keyboardType: TextInputType.emailAddress,
                                     decoration: const InputDecoration(
                                         labelText: 'Email')),
-                              if (!inVault && screen != Screen.loadingVault)
+                              if (!inVault && screen != Screen.loadingVault && !(account && register && emailAccounts))
                                 TextField(
                                     controller: secret,
                                     obscureText: true,
@@ -313,6 +337,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                                                     screen == Screen.locked
                                                 ? 'Recovery key'
                                                 : 'Vault master password')),
+                              if(account && !register && emailAccounts) TextButton(onPressed:busy?null:()=>run((g)=>emailLink("reset",g)),child:const Text("Forgot account password?")),
                               if (screen == Screen.setup)
                                 const Text(
                                     'Choose a separate master password of at least 14 characters.'),
@@ -370,6 +395,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                                   Card(child:ListTile(title:Text(items.isEmpty?'Add a login to check its password':'No short or reused passwords found'))),
                               ],
                               if(inVault && section==3)...[
+                                ListTile(title:const Text('Change account password'),onTap:changePassword),
                                 ListTile(title:const Text('Devices & sessions'),onTap:()=>open(SessionsPage(api:api))),
                                 ListTile(title:const Text('Recovery & backup'),onTap:()=>open(BackupPage(api:api,restore:false))),
                                 ListTile(title:const Text('Help center'),onTap:()=>open(const HelpPage())),
