@@ -6,6 +6,9 @@ void main() {
     testWidgets('Welcome opens the requested account form: register=$register', (tester) async {
       await tester.pumpWidget(const MaterialApp(home: Welcome()));
       final action = find.text(register ? 'Create your account' : 'I already have an account');
+      if (action.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(action, 160);
+      }
       await tester.ensureVisible(action);
       await tester.tap(action);
       await tester.pumpAndSettle();
